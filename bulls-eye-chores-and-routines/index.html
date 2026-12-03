@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bull’s Eye — Hobbies, Chores &amp; Daily Routines</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101a25;color:#eff8f5;font:16px system-ui}main{max-width:1100px;margin:auto;padding:24px}header,.stats{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}h1{font-size:clamp(34px,6vw,65px);margin:0;color:#aff2ce;letter-spacing:-.06em}button{font:inherit;font-weight:650;border:0;border-radius:10px;padding:10px 14px;cursor:pointer;background:#aff2ce;color:#122821}button:disabled{opacity:.5;cursor:default}.stats span{background:#233544;padding:9px 14px;border-radius:12px}.layout{margin-top:20px;display:grid;grid-template-columns: minmax(230px,1fr) minmax(290px,1.35fr);gap:18px}.panel{background:#192837;border-radius:18px;padding:18px;min-width:0}.stack{background:#284353;box-shadow:4px 5px #365968,8px 10px #213745;color:#eff8f5;margin-bottom:12px}.prompt{font-size:clamp(20px,3vw,32px);font-weight:680;white-space:pre-wrap;overflow-wrap:anywhere}.picture{width:100%;max-height:300px;object-fit:contain;background:#fff;border-radius:10px}.picture[hidden]{display:none}canvas{width:100%;height:auto;display:block;touch-action:none;border-radius:14px;background:#10202c}#status{min-height:1.5em;margin:10px 0 0;color:#aff2ce}@media(max-width:650px){main{padding:12px}.layout{grid-template-columns:1fr}}
+.layout{grid-template-columns:minmax(200px,.68fr) minmax(0,1.8fr);align-items:start}.arena{padding:10px}.mode{display:flex;gap:6px;align-items:center;margin-bottom:8px}.mode button[aria-pressed=false]{background:#284353;color:#fff}.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}.toolbar input[type=number]{width:75px}.toolbar label{font-size:14px}details{margin-top:16px;background:#233544;border-radius:12px;padding:12px}summary{cursor:pointer}details label{display:block;margin:10px 0}textarea{width:100%;font:inherit}input{font:inherit}#message{min-height:1.4em}@media(max-width:650px){.layout{grid-template-columns:1fr}}
+.options{display:grid;gap:12px}.options fieldset{margin:0;padding:13px;border:1px solid #496271;border-radius:12px}.options label{display:block;margin:5px 0}.options small{display:block;color:#bdcdd6}.options .toolbar{margin-top:0}.round-info{margin:12px 0;color:#aff2ce}.side{display:grid;gap:16px;align-content:start}.challenge-status{color:#bdcdd6;margin:4px 0 8px;min-height:1.5em}.panel h2{margin-top:0}
+main{max-width:1450px}.layout{grid-template-columns:minmax(210px,1fr) minmax(0,2.7fr) minmax(195px,.86fr)}
+#status{margin:0 0 7px;min-height:1.35em;color:#d9e3eb;font-size:14px}
+#roundInfo{font-size:14px;color:#d9e3eb}#sectorHint{margin:0 0 7px;color:#ffe58b;font-size:14px}.debuff{background:#713346;color:#fff}
+@media(max-width:950px){.layout{grid-template-columns:minmax(175px,1fr) minmax(0,2.4fr)}.options{grid-column:2}}
+@media(max-width:650px){.layout{grid-template-columns:1fr}.options{grid-column:auto}}
+</style>
+<main><header><h1>Bull’s Eye</h1><div class="stats"><span>Score <b id="score">0</b></span><span id="clock">02:00</span></div></header>
+<div class="layout"><aside class="side"><section class="panel"><h2 id="deckTitle">Hobbies, Chores &amp; Daily Routines</h2><button class="stack" id="draw" disabled>Draw a card</button> <small id="remaining"></small><p class="prompt" id="prompt">Waiting for the round to start.</p><img id="picture" class="picture" alt="Task picture" hidden></section></aside>
+<section class="panel arena"><div class="mode"><button id="easy" aria-pressed="true">Easy · Aim guide</button><button id="hard" aria-pressed="false">Hard · No guide</button><span id="roundInfo"></span></div><p id="status" role="status"></p><p id="sectorHint" hidden>Hit the gold sector for double points. It moves clockwise and leaves the bullseye at 50.</p><canvas id="board" width="640" height="586" aria-label="Dartboard"></canvas></section>
+<section class="panel options"><h2>Round settings</h2>
+<fieldset><legend>Challenge options</legend>
+<label><input id="moving" type="checkbox"> Moving board</label>
+<label><input id="sector" type="checkbox"> Double-score sector</label>
+<label><input id="record" type="checkbox"> Three-throw record</label>
+</fieldset>
+<fieldset><legend>Extras</legend>
+<label><input id="bonus" type="checkbox" checked> Balloon +25</label>
+<label><input id="penalty" type="checkbox"> Bomb −25</label>
+</fieldset>
+<label>Time (minutes) <input id="minutes" type="number" min="0.1" max="60" step="0.1" value="2"></label>
+<div class="toolbar"><button id="start">Start / restart</button><button id="pause">Pause</button></div>
+<button id="debuff" class="debuff" title="Deduct 10% for using Russian or swearing">Language penalty −10%</button><small>Settings apply when you start a round.</small></section>
+</div></main>
+<script>
+'use strict';
+const byId=id=>document.getElementById(id);
+const demo = [
+  "What do you like doing after school?",
+  "What is he doing?\nCue: vacuum the floor",
+  "When do you usually have your first online lesson?",
+  "Look at your chore chart. Who usually takes out the trash?",
+  "I like drawing. Choose the sentence with the same meaning.\nA. I enjoy drawing.\nB. I don’t like drawing.\nC. I’m drawing now.",
+  "What is he doing?\nCue: have breakfast",
+  "How often do you vacuum the floor?",
+  "What don’t you like doing in your free time?",
+  "What is he doing?\nCue: take out the trash",
+  "What do you usually do before your first online lesson?",
+  "Look at your chore chart. What chores do you do? What chores does someone else in your family do?",
+  "What is he doing?\nCue: get dressed",
+  "I like basketball more than football. Choose the sentence with the same meaning.\nA. I like both sports the same.\nB. I prefer basketball to football.\nC. I prefer football to basketball.",
+  "What is he doing?\nCue: set the table",
+  "Do you have basketball practice before or after your online lessons?",
+  "It’s your choice. Which chore do you prefer, taking out the trash or vacuuming the floor? Why?",
+  "What is he doing?\nCue: have an online lesson",
+  "Do you prefer football or basketball? Why?",
+  "What is he doing?\nCue: do his homework",
+  "What is he doing?\nCue: have basketball practice"
+].map(text => ({text, image: ''}));
+let deck=demo, deckName='Hobbies, Chores & Daily Routines', cards=[], phase='idle', current=null;
+let score=0, duration=120, left=120, deadline=0, paused=false, drag=null, flight=null, hits=[];
+const canvas=byId('board'), ctx=canvas.getContext('2d');
+const origin={x:320,y:472}, center={x:320,y:207};
+const descriptions={idle:'Set the time and press Start.',draw:'Draw a card.',ready:'Answer first. Throw when your teacher says OK.',flight:'Dart in flight…',end:'Round over.'};
+let result='';
+let challenge={moving:false,sector:false,record:false,aim:true}, throws=0, limit=3;
+let animationStart=0, animationPause=0, lastAnimationTime=0;
+let driftPhase=0,driftDirection=1;
+const records={};
+function recordKey(){return 'bulls-eye-record:'+JSON.stringify([deckName,challenge,limit,duration,useBalloon,useBomb])}
+function bestScore(){
+  const key=recordKey();
+  try{return Math.max(records[key]||0,Number(localStorage.getItem(key))||0)}catch{return records[key]||0}
+}
+function saveRecord(){
+  const key=recordKey();records[key]=score;
+  try{localStorage.setItem(key,String(score))}catch{}
+}
+
+function refresh(){
+  byId('score').textContent=score;
+  byId('debuff').disabled=phase==='idle'||phase==='end'||score<=0;
+  byId('roundInfo').textContent=challenge.record?'Throws: '+throws+' / '+limit+(challenge.mixedAim?' · Mixed aim modes':' · Best: '+bestScore()):'';
+  byId('sectorHint').hidden=!challenge.sector;
+  byId('clock').textContent=[Math.floor(left/60),left%60].map(n=>String(n).padStart(2,'0')).join(':');
+  byId('draw').disabled=phase!=='draw'||paused;
+  byId('remaining').textContent=cards.length+' left';
+  byId('status').textContent=paused?'Paused':result||descriptions[phase];
+  byId('pause').disabled=phase==='idle'||phase==='end';
+  byId('pause').textContent=paused?'Resume':'Pause';
+}
+function showCard(card){
+  byId('prompt').textContent=card?.text|| (card?.image?'':'Press Draw a card.');
+  const picture=byId('picture');
+  picture.hidden=!card?.image;
+  if(card?.image)picture.src=card.image;else picture.removeAttribute('src');
+}
+function begin(seconds,balloon,bomb,options={}){
+  duration=Math.max(5,Math.min(3600,Math.round(Number(seconds)||120)));
+  left=duration; deadline=Date.now()+duration*1000;
+  cards = [...deck];
+  for (let i = cards.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [cards[i], cards[j]] = [cards[j], cards[i]];
+  }
+  score=0;
+  challenge={moving:Boolean(options.moving),sector:Boolean(options.sector),record:Boolean(options.record),aim:easy};
+  throws=0;limit=Math.min(3,cards.length);driftPhase=Math.random()*Math.PI*2;driftDirection=Math.random()<.5?-1:1;animationStart=performance.now();animationPause=0;lastAnimationTime=0; paused=false; phase='draw'; drag=null; flight=null; hits=[]; result='';
+  useBalloon=balloon; useBomb=bomb; hideBalloon=0; hideBomb=0;
+  byId('deckTitle').textContent=deckName;
+  showCard(null);refresh();
+}
+function end(){
+  phase='end';drag=null;flight=null;paused=false;
+  const newBest=challenge.record&&!challenge.mixedAim&&throws===limit&&score>bestScore();
+  if(newBest)saveRecord();
+  result='Final score: '+score+(newBest?' · New record!':'');refresh();
+}
+function tick(){
+  if(phase==='idle'||phase==='end'||paused)return;
+  left=Math.max(0,Math.ceil((deadline-Date.now())/1000));
+  if(left===0)end();else refresh();
+}
+setInterval(tick,180);
+byId('draw').onclick=()=>{
+  tick();if(phase!=='draw'||paused)return;
+  current=cards.shift();showCard(current);phase='ready';result='';refresh();
+};
+let pauseTime=0;
+function togglePause(){
+  if(phase==='idle'||phase==='end')return;
+  if(paused){deadline=Date.now()+pauseTime;animationPause=performance.now()-lastAnimationTime-animationStart;if(flight)flight.start=performance.now();paused=false}
+  else {pauseTime=Math.max(0,deadline-Date.now());paused=true;drag=null}
+  refresh();
+}
+const bullRadius=24;
+let useBalloon=true,useBomb=false,hideBalloon=0,hideBomb=0,easy=true;
+function boardCenter(time){
+  if(!challenge.moving)return center;
+  const seconds=time/1000;
+  const angle=driftPhase+driftDirection*(seconds*.48+1.24*Math.sin(seconds*.66));
+  return {
+    x:center.x+102*Math.cos(angle)+17*Math.sin(seconds*.51+driftPhase),
+    y:247+41*Math.sin(angle)+12*Math.cos(seconds*.43+driftPhase)
+  };
+}
+function languagePenalty(){
+  tick();
+  if(phase==='idle'||phase==='end'||score<=0)return;
+  const previous=score;
+  score=Math.round(score*90)/100;
+  const deducted=Math.round((previous-score)*100)/100;
+  result='Language penalty: −'+deducted+' points (10%)';
+  refresh();
+}
+function activeSector(time){return Math.floor(time/1700)%8}
+function movingTarget(time,type){
+  const y=type==='balloon'?132:255;
+  return {x:320+248*Math.sin(time/1400+(type==='bomb'?2.4:0)),y:y+25*Math.cos(time/1000)};
+}
+function circle(x,y,r,fill){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill()}
+function dart(x,y,angle,scale=1){
+  ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(scale,scale);
+  const metal=ctx.createLinearGradient(-7,0,7,0);
+  metal.addColorStop(0,'#67737c');metal.addColorStop(.45,'#f1f3f5');metal.addColorStop(1,'#667281');
+  ctx.fillStyle=metal;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(-2,24);ctx.lineTo(2,24);ctx.closePath();ctx.fill();
+  ctx.fillStyle=metal;ctx.fillRect(-6,21,12,30);
+  ctx.strokeStyle='#4b5560';ctx.lineWidth=1.5;
+  for(let i=25;i<50;i+=4){ctx.beginPath();ctx.moveTo(-6,i);ctx.lineTo(6,i);ctx.stroke()}
+  ctx.fillStyle='#bc2636';ctx.fillRect(-3,50,6,35);
+  ctx.beginPath();ctx.moveTo(0,65);ctx.lineTo(-20,83);ctx.lineTo(-15,102);ctx.lineTo(15,102);ctx.lineTo(20,83);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#f25358';ctx.beginPath();ctx.moveTo(0,65);ctx.lineTo(0,102);ctx.lineTo(-15,102);ctx.lineTo(-20,83);ctx.closePath();ctx.fill();ctx.restore();
+}
+function paint(time){
+  const elapsed=paused?lastAnimationTime:Math.max(0,time-animationStart-animationPause);
+  lastAnimationTime=elapsed;
+  const target=boardCenter(elapsed);
+  ctx.clearRect(0,0,640,586);
+  circle(target.x,target.y+2,196,'#081219');
+  for(const [r,color] of [[187,'#eee8cd'],[143,'#267558'],[98,'#a72e3b'],[bullRadius,'#242a2f']])circle(target.x,target.y,r,color);
+  if(challenge.sector){
+    const step=Math.PI/4,start=activeSector(elapsed)*step;
+    ctx.beginPath();ctx.arc(target.x,target.y,187,start,start+step);
+    ctx.arc(target.x,target.y,bullRadius,start+step,start,true);ctx.closePath();
+    ctx.fillStyle='#ffde5788';ctx.fill();ctx.strokeStyle='#ffe58b';ctx.lineWidth=2;ctx.stroke();
+    ctx.fillStyle='#fff9c6';ctx.font='bold 19px system-ui';ctx.textAlign='center';
+    ctx.fillText('×2',target.x+113*Math.cos(start+step/2),target.y+113*Math.sin(start+step/2));
+  }
+  ctx.font='bold 23px system-ui';ctx.textAlign='center';
+  for(const [y,label,color] of [[50,'5','#20252a'],[96,'10','#fff'],[141,'20','#fff'],[215,'50','#fff']]){ctx.fillStyle=color;ctx.fillText(label,target.x,y+target.y-center.y)}
+  const balloon=movingTarget(elapsed,'balloon'),bomb=movingTarget(elapsed,'bomb');
+  if(phase==='ready'||phase==='flight'){
+    if(useBalloon&&elapsed>=hideBalloon){
+      circle(balloon.x,balloon.y,21,'#8e78ea');circle(balloon.x-6,balloon.y-7,4,'#eee8ff');
+      ctx.fillStyle='#fff';ctx.font='bold 12px system-ui';ctx.fillText('+25',balloon.x,balloon.y+5);
+    }
+    if(useBomb&&elapsed>=hideBomb){
+      circle(bomb.x,bomb.y,20,'#25272b');circle(bomb.x,bomb.y,16,'#60363b');
+      circle(bomb.x+12,bomb.y-19,4,'#ffd265');ctx.fillStyle='#fff';ctx.font='bold 12px system-ui';ctx.fillText('−25',bomb.x,bomb.y+4);
+    }
+  }
+  for(const point of hits)dart(target.x+point.x,target.y+point.y,point.angle,.48);
+  if(phase==='ready'){
+    ctx.globalAlpha=paused?.35:1;dart(origin.x,origin.y,0,.9);ctx.globalAlpha=1;
+    if(drag&&easy){
+      const x=origin.x+drag.x-drag.start.x,y=origin.y+drag.y-drag.start.y;
+      ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.setLineDash([6,7]);ctx.beginPath();ctx.moveTo(origin.x,origin.y);ctx.lineTo(x,y);ctx.stroke();ctx.setLineDash([]);
+      ctx.strokeStyle='#18303b';ctx.beginPath();ctx.arc(x,y,8,0,Math.PI*2);ctx.stroke();
+    }
+  }
+  if(flight){
+    const t=paused?0:Math.min(1,(time-flight.start)/260);
+    dart(origin.x+(flight.x-origin.x)*t,origin.y+(flight.y-origin.y)*t,flight.angle,.86);
+    if(t===1)finishThrow(elapsed,balloon,bomb,target);
+  }
+  requestAnimationFrame(paint);
+}
+function finishThrow(time,balloon,bomb,target=boardCenter(time)){
+  const shot=flight;flight=null;
+  const dx=shot.x-target.x,dy=shot.y-target.y;
+  const radius=Math.hypot(dx,dy);
+  const sectorIndex=Math.floor(((Math.atan2(dy,dx)+Math.PI*2)%(Math.PI*2))/(Math.PI/4));
+  const doubled=challenge.sector&&radius>bullRadius&&sectorIndex===activeSector(time);
+  const pop=useBalloon&&time>=hideBalloon&&Math.hypot(shot.x-balloon.x,shot.y-balloon.y)<=21;
+  const penalty=useBomb&&time>=hideBomb&&Math.hypot(shot.x-bomb.x,shot.y-bomb.y)<=20;
+  const base=penalty?-25:pop?25:radius<=bullRadius?50:radius<=98?20:radius<=143?10:radius<=187?5:0;
+  const points=doubled&&!pop&&!penalty?base*2:base;
+  if(pop)hideBalloon=time+1600;
+  if(penalty)hideBomb=time+1600;
+  if(!pop&&!penalty&&points)hits.push({x:dx,y:dy,angle:shot.angle});
+  score=Math.max(0,Math.round((score+points)*100)/100);
+  throws++;
+  if(!cards.length||(challenge.record&&throws>=limit)){end();return}
+  phase='draw';result=penalty?'Bomb! −25':pop?'Balloon! +25':points?'+'+points+' points'+(doubled?' · Double!':''):'Miss · 0 points';refresh();
+}
+function position(event){
+  const box=canvas.getBoundingClientRect();
+  return {x:(event.clientX-box.left)*640/box.width,y:(event.clientY-box.top)*586/box.height};
+}
+canvas.onpointerdown=event=>{
+  tick();const p=position(event);
+  if(phase!=='ready'||paused||drag||(Math.abs(p.x-origin.x)>45||p.y<origin.y-25||p.y>origin.y+94))return;
+  canvas.setPointerCapture(event.pointerId);drag={...p,start:p,id:event.pointerId};
+};
+canvas.onpointermove=event=>{if(drag?.id===event.pointerId)Object.assign(drag,position(event))};
+canvas.onpointercancel=event=>{if(drag?.id===event.pointerId)drag=null};
+canvas.onpointerup=event=>{
+  if(drag?.id!==event.pointerId)return;
+  const start=drag.start,p=position(event);drag=null;
+  tick();if(phase!=='ready'||paused||start.y-p.y<25)return;
+  const x=origin.x+p.x-start.x,y=origin.y+p.y-start.y;
+  phase='flight';flight={x,y,angle:Math.atan2(x-origin.x,origin.y-y),start:performance.now()};refresh();
+};
+requestAnimationFrame(paint);
+function rowsFrom(text,delimiter){
+  const rows=[];let row=[],value='',quoted=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(c==='"'&&(quoted||value==='')){
+      if(quoted&&text[i+1]==='"'){value+='"';i++}else quoted=!quoted;
+    }else if(!quoted&&(c===delimiter||c==='\n')){
+      row.push(value.trim());value='';
+      if(c==='\n'){rows.push(row);row=[]}
+    }else value+=c;
+  }
+  row.push(value.trim());rows.push(row);
+  return rows.filter(r=>r.some(Boolean));
+}
+function questionList(text){
+  text=text.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').trim();
+  if(!text)return [];
+  const first=text.split('\n')[0];
+  const delimiter=first.includes('\t')?'\t':/[;,]/.test(first)?(first.includes(';')?';':','):null;
+  if(!delimiter)return text.split('\n').map(line=>line.trim()).filter(Boolean);
+  return questionsFromRows(rowsFrom(text,delimiter));
+}
+function questionsFromRows(rows){
+  if(!rows.length)return [];
+  const names=/^(question|prompt|task|вопрос|задание|questions|text)$/i;
+  const header=rows[0].findIndex(x=>names.test(x?.trim()));
+  return (header>=0?rows.slice(1):rows).map(row=>row[header>=0?header:0]?.trim()).filter(Boolean);
+}
+async function spreadsheet(file){
+  const buffer=await file.arrayBuffer(), view=new DataView(buffer);
+  const bytes=new Uint8Array(buffer), decoder=new TextDecoder();
+  let end=bytes.length-22;
+  while(end>=0&&view.getUint32(end,true)!==0x06054b50)end--;
+  if(end<0)throw Error('This spreadsheet could not be opened.');
+  const entries=new Map();
+  let offset=view.getUint32(end+16,true);
+  for(let i=0;i<view.getUint16(end+10,true);i++){
+    const n=view.getUint16(offset+28,true);
+    const name=decoder.decode(bytes.slice(offset+46,offset+46+n));
+    entries.set(name,{size:view.getUint32(offset+20,true),method:view.getUint16(offset+10,true),start:view.getUint32(offset+42,true)});
+    offset+=46+n+view.getUint16(offset+30,true)+view.getUint16(offset+32,true);
+  }
+  async function xml(name){
+    const entry=entries.get(name);
+    if(!entry)return null;
+    const start=entry.start+30+view.getUint16(entry.start+26,true)+view.getUint16(entry.start+28,true);
+    let data=bytes.slice(start,start+entry.size);
+    if(entry.method===8)data=new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    return new DOMParser().parseFromString(decoder.decode(data),'application/xml');
+  }
+  const texts=node=>Array.from(node?.getElementsByTagNameNS('*','t')||[],el=>el.textContent).join('');
+  const strings=await xml('xl/sharedStrings.xml');
+  const shared=Array.from(strings?.getElementsByTagNameNS('*','si')||[],texts);
+  const workbook=await xml('xl/workbook.xml'), relations=await xml('xl/_rels/workbook.xml.rels');
+  const first=workbook?.getElementsByTagNameNS('*','sheet')[0];
+  const rid=Array.from(first?.attributes||[]).find(a=>a.localName==='id')?.value;
+  const target=Array.from(relations?.getElementsByTagNameNS('*','Relationship')||[]).find(e=>e.getAttribute('Id')===rid)?.getAttribute('Target');
+  const sheet=await xml(target?(target.startsWith('/')?target.slice(1):'xl/'+target):'xl/worksheets/sheet1.xml');
+  if(!sheet)throw Error('No worksheet found.');
+  const rows=Array.from(sheet.getElementsByTagNameNS('*','row'),row=>{
+    const cells=[];
+    for(const cell of row.getElementsByTagNameNS('*','c')){
+      const letters=cell.getAttribute('r')?.match(/^[A-Z]+/)?.[0]||'A';
+      const index=[...letters].reduce((n,c)=>n*26+c.charCodeAt(0)-64,0)-1;
+      const value=cell.getElementsByTagNameNS('*','v')[0]?.textContent||'';
+      const type=cell.getAttribute('t');
+      cells[index]=type==='s'?shared[Number(value)]||'':type==='inlineStr'?texts(cell):value;
+    }
+    return cells;
+  }).filter(row=>row.some(Boolean));
+  return questionsFromRows(rows);
+}
+function imageData(file){
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(reader.result);
+    reader.onerror=()=>reject(Error('Could not read '+file.name));
+    reader.readAsDataURL(file);
+  });
+}
+function downloadDeck(){
+  const url=URL.createObjectURL(new Blob([JSON.stringify({name:deckName,cards:deck})],{type:'application/json'}));
+  const link=document.createElement('a');link.href=url;link.download='Bulls_Eye_cards.json';link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
+function setMode(mode){
+  easy=mode;
+  if(phase!=='idle'&&phase!=='end'&&challenge.aim!==easy){
+    challenge.aim=easy;
+    challenge.mixedAim=true;
+    refresh();
+  }
+  byId('easy').setAttribute('aria-pressed',String(easy));
+  byId('hard').setAttribute('aria-pressed',String(!easy));
+}
+byId('easy').onclick=()=>setMode(true);
+byId('hard').onclick=()=>setMode(false);
+byId('start').onclick=()=>begin(Number(byId('minutes').value)*60,byId('bonus').checked,byId('penalty').checked,{moving:byId('moving').checked,sector:byId('sector').checked,record:byId('record').checked});
+byId('pause').onclick=togglePause;
+byId('debuff').onclick=languagePenalty;
+const settings=document.createElement('details');
+settings.innerHTML=`<summary>Card sets</summary><label>Deck name <input id="name"></label>
+  <label>Paste a list of questions, one per line <textarea id="list" rows="4"></textarea></label>
+  <label>Or load a question sheet (.xlsx, .csv, .tsv, .txt) <input id="sheet" type="file" accept=".xlsx,.csv,.tsv,.txt"></label>
+  <label>Load pictures together (JPG, PNG, GIF or WebP) <input id="images" type="file" accept="image/jpeg,image/png,image/gif,image/webp" multiple></label>
+  <label><input id="pair" type="checkbox" checked> Pair questions and pictures in order</label>
+  <button id="load">Use this deck</button><button id="demo">Use lesson cards</button>
+  <p id="message" role="status"></p>
+  <button id="save">Export current deck</button><label>Restore saved deck <input id="restore" type="file" accept=".json"></label>`;
+document.querySelector('.side').append(settings);
+const controls={};
+for(const id of ['name','list','sheet','images','pair','load','demo','message','save','restore'])controls[id]=byId(id);
+controls.name.value=deckName;
+  function setDeck(name,items){
+    if(!items.length)throw Error('Add at least one question or picture.');
+    deck=items;deckName=name;
+    controls.name.value=name;controls.message.textContent=items.length+' cards ready. Press Start / restart to play.';
+  }
+  controls.demo.onclick=()=>setDeck('Hobbies, Chores & Daily Routines',demo);
+  controls.save.onclick=downloadDeck;
+  controls.load.onclick=async()=>{
+    controls.load.disabled=true;
+    try{
+      const sheet=controls.sheet.files[0];
+      const pasted=controls.list.value.split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
+      const imported=sheet?(/\.xlsx$/i.test(sheet.name)?await spreadsheet(sheet):/\.txt$/i.test(sheet.name)?(await sheet.text()).split(/\r?\n/).map(line=>line.trim()).filter(Boolean):questionList(await sheet.text())):[];
+      const questions=[...pasted,...imported];
+      const images=await Promise.all(Array.from(controls.images.files,imageData));
+      const items=controls.pair.checked
+        ?Array.from({length:Math.max(questions.length,images.length)},(_,i)=>({text:questions[i]||'',image:images[i]||''}))
+        :[...questions.map(text=>({text,image:''})),...images.map(image=>({text:'',image}))];
+      setDeck(controls.name.value.trim()||'My cards',items);
+    }catch(error){controls.message.textContent=error.message}finally{controls.load.disabled=false}
+  };
+  controls.restore.onchange=async()=>{
+    try{
+      const file=controls.restore.files[0];if(!file)return;
+      const data=JSON.parse(await file.text());
+      if(typeof data.name!=='string'||!Array.isArray(data.cards)||!data.cards.every(c=>c&&typeof c.text==='string'&&typeof c.image==='string'&&(!c.image||/^data:image\/(jpeg|png|gif|webp);base64,/i.test(c.image))&&(c.text||c.image)))throw Error('Invalid deck file.');
+      setDeck(data.name,data.cards);
+    }catch(error){controls.message.textContent=error.message}
+  };
+refresh();
+</script></html>
