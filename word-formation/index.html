@@ -119,6 +119,7 @@ footer { border-top: 1px solid var(--line); color: var(--muted); padding: 1.1rem
 .spelling-nav button{min-width:76px;min-height:60px;background:#e8e2f5!important;border-color:#bca9d4!important;color:#51387b!important;font-size:1.6rem}
 .spelling-nav button:disabled{opacity:.35;cursor:default}
 .correction{font-size:clamp(1.3rem,4vw,1.8rem);color:#943c47;margin:.8rem 0}
+.set-progress{display:grid;gap:.45rem;margin-top:1rem;font-size:.88rem}.set-progress>div{display:flex;justify-content:space-between;gap:.6rem}.grid.sets{grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))}.set-card{padding:1.2rem}
 </style>
 </head>
 <body>
@@ -271,6 +272,17 @@ function homeView() {
     }).join('')}</div>`;
 }
 
+function activityCounts(set) {
+  const items = exercises[set];
+  const saved = read(keyFor(set + '-spelling-pilot'), {});
+  const record = recordFor(set);
+  return [
+    items.filter((row,i) => (saved.anagram?.[i] || 0) === row[4][0].length).length,
+    items.filter((row,i) => row[4].some(word => normalize(word) === normalize(saved.typed?.[i] || ''))).length,
+    items.filter((row,i) => row[4].some(word => normalize(word) === normalize(record.last?.answers?.[i] || ''))).length
+  ];
+}
+
 function tierView(prefix) {
   const tier = tiers[prefix];
   const list = tierSets(prefix);
@@ -282,11 +294,12 @@ function tierView(prefix) {
     <div class="status-strip"><span><strong>${count(list, set => isComplete(set))} of ${list.length}</strong> sets successful</span></div>
     <div class="grid sets">${list.map(set => {
       const record = recordFor(set);
-      const label = status(set, record);
+      const progress = activityCounts(set);
+      const label = progress.every(n => n === exercises[set].length) ? 'Completed' : progress.some(n => n > 0) ? 'In progress' : status(set, record);
       const style = isComplete(set, record) ? 'done' : isStarted(record) ? 'started' : '';
       return `<a class="card set-card" href="#set/${set}">
         <div class="set-heading"><h2>${set}</h2><span class="pill ${style}">${label}</span></div>
-        <p class="small">${exercises[set].length} items${Number.isInteger(record.best) ? ` · Best ${record.best}/${exercises[set].length}` : ''}</p>
+        <div class="set-progress">${['Anagram','Type the word','Word formation'].map((name,i) => `<div><span>${name}</span><strong>${progress[i] === exercises[set].length ? '✓ ' : ''}${progress[i]} / ${exercises[set].length}</strong></div>`).join('')}</div>
       </a>`;
     }).join('')}</div>`;
 }
@@ -535,6 +548,7 @@ function installPractice(set) {
       field.addEventListener('blur',()=>check(true));
       work.querySelector('form').addEventListener('submit',event=>{event.preventDefault();check(true);});
       check(false);
+      field.focus({preventScroll:true});
     }
     panel.querySelector('#previous-word').disabled=index===0;
     panel.querySelector('#next-word').disabled=index===items.length-1;
@@ -548,6 +562,15 @@ function installPractice(set) {
 
 // Keyboard input reuses the same tile click and validation as pointer input.
 document.addEventListener('keydown', event => {
+  if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') &&
+      !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey &&
+      !event.isComposing && (pilotMode === 'anagram' || pilotMode === 'typing')) {
+    if (event.target.closest('input, textarea, select, [contenteditable="true"]') &&
+        event.target.id !== 'typed-word') return;
+    const button = app.querySelector(event.key === 'ArrowRight' ? '#next-word' : '#previous-word');
+    if (button && !button.disabled) { event.preventDefault(); button.click(); }
+    return;
+  }
   if (pilotMode !== 'anagram' || event.ctrlKey || event.metaKey || event.altKey ||
       event.isComposing || event.repeat || !/^[a-z-]$/i.test(event.key)) return;
   if (event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
