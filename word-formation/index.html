@@ -278,7 +278,7 @@ function activityCounts(set) {
   const record = recordFor(set);
   return [
     items.filter((row,i) => (saved.anagram?.[i] || 0) === row[4][0].length).length,
-    items.filter((row,i) => row[4].some(word => normalize(word) === normalize(saved.typed?.[i] || ''))).length,
+    items.filter((row,i) => saved.typingFlow ? saved.typingFlow.mastered[i] === true : row[4].some(word => normalize(word) === normalize(saved.typed?.[i] || ''))).length,
     items.filter((row,i) => row[4].some(word => normalize(word) === normalize(record.last?.answers?.[i] || ''))).length
   ];
 }
@@ -472,12 +472,17 @@ function installPractice(set) {
   let index = 0;
   saved.anagram = saved.anagram || {};
   saved.typed = saved.typed || {};
+  const flow = saved.typingFlow || {
+    order: items.map((_,i)=>i), cursor: positions.typing || 0, failed: {}, opened: {},
+    mastered: Object.fromEntries(items.map((r,i)=>[i,r[4].some(w=>normalize(w)===normalize(saved.typed[i]||''))]))
+  };
+  saved.typingFlow = flow;
   let bank = [];
   function save() { positions[pilotMode] = index; saved.positions = positions; write(saveKey, saved); }
   function updateTracker() {
     let completed = 0;
     if(pilotMode === 'anagram') completed = items.filter((r,i)=>(saved.anagram[i]||0)===r[4][0].length).length;
-    else if(pilotMode === 'typing') completed = items.filter((r,i)=>r[4].some(w=>normalize(w)===normalize(saved.typed[i]||''))).length;
+    else if(pilotMode === 'typing') completed = items.filter((r,i)=>flow.mastered[i]===true).length;
     else {const record=recordFor(set);completed=record.last ? record.last.answers.filter((v,i)=>items[i][4].some(w=>normalize(w)===normalize(v))).length : 0;}
     tracker.textContent = `Completed ${completed} / ${items.length}`;
   }
@@ -495,10 +500,16 @@ function installPractice(set) {
     drawTabs();
     if (pilotMode === 'formation') return;
     index = Math.min(Math.max(positions[pilotMode] || 0, 0), items.length - 1);
+    if(pilotMode === 'typing') {
+      index = flow.order[flow.cursor];
+      if(flow.cursor >= items.length && !flow.opened[flow.cursor]) {
+        saved.typed[index]=''; flow.opened[flow.cursor]=true; save();
+      }
+    }
     const [,before,after] = items[index];
     const answer = items[index][4][0];
     const progress = saved.anagram[index] || 0;
-    panel.innerHTML = `<div class="spelling-card "><p class="eyebrow">${pilotMode === 'anagram' ? 'Build the word' : 'Type the missing word'} · ${text(set)}</p><p class="small">${pilotMode === 'anagram' ? 'Tap or type the letters in order. You can skip any word.' : 'Type the missing word. You can skip any word.'}</p><p class="spelling-prompt">${text(before)}<strong>__</strong>${text(after)} ${pilotMode === 'anagram' || pilotMode === 'typing' ? `<span class="cue">(${text(items[index][3])})</span>` : ''}</p><div id="spelling-work"></div><p class="spelling-feedback" role="status" aria-live="polite" id="spelling-feedback"></p><div class="spelling-tools"><button type="button" class="button secondary" id="restart-word">Clear word</button></div><div class="spelling-nav"><button type="button" class="button secondary" id="previous-word" aria-label="Previous word">←</button><span>${index+1} of ${items.length}</span><button type="button" class="button secondary" id="next-word" aria-label="Next word">→</button></div></div>`;
+    panel.innerHTML = `<div class="spelling-card "><p class="eyebrow">${pilotMode === 'anagram' ? 'Build the word' : 'Type the missing word'} · ${text(set)}</p><p class="small">${pilotMode === 'anagram' ? 'Tap or type the letters in order. You can skip any word.' : 'Type the missing word. You can skip any word.'}</p><p class="spelling-prompt">${text(before)}<strong>__</strong>${text(after)} ${pilotMode === 'anagram' || pilotMode === 'typing' ? `<span class="cue">(${text(items[index][3])})</span>` : ''}</p><div id="spelling-work"></div><p class="spelling-feedback" role="status" aria-live="polite" id="spelling-feedback"></p><div class="spelling-tools"><button type="button" class="button secondary" id="restart-word">Clear word</button></div><div class="spelling-nav"><button type="button" class="button secondary" id="previous-word" aria-label="Previous word">←</button><span>${pilotMode === 'typing' ? (flow.cursor >= items.length ? 'Review · ' : '') + (flow.cursor+1) + ' of ' + flow.order.length : (index+1) + ' of ' + items.length}</span><button type="button" class="button secondary" id="next-word" aria-label="Next word">→</button></div></div>`;
     const work = panel.querySelector('#spelling-work');
     if (pilotMode === 'anagram') {
       bank = [...answer.slice(progress)].map((letter,i)=>({letter,id:i}));
@@ -536,7 +547,15 @@ function installPractice(set) {
         work.querySelector('.type-symbol').textContent=correct?'✓':wrong?'×':'';
         field.setAttribute('aria-invalid',String(Boolean(wrong)));
         feedback.replaceChildren();
+        if(correct && !flow.failed[flow.cursor]) {
+          flow.mastered[index]=true; save(); updateTracker();
+        }
         if(wrong){
+          flow.failed[flow.cursor]=true;
+          flow.mastered[index]=false;
+          if(!flow.order.slice(flow.cursor+1).includes(index)) flow.order.push(index);
+          panel.querySelector('#next-word').disabled=false;
+          save(); updateTracker();
           reviewing=true;field.readOnly=true;
           const answer=document.createElement('p');answer.className='correction';answer.textContent='Correct answer: '+items[index][4].join(' / ');
           const retry=document.createElement('button');retry.type='button';retry.className='button secondary';retry.textContent='Try again';
@@ -550,11 +569,21 @@ function installPractice(set) {
       check(false);
       field.focus({preventScroll:true});
     }
-    panel.querySelector('#previous-word').disabled=index===0;
-    panel.querySelector('#next-word').disabled=index===items.length-1;
-    panel.querySelector('#previous-word').onclick=()=>{index--;save();draw();};
-    panel.querySelector('#next-word').onclick=()=>{index++;save();draw();};
-    panel.querySelector('#restart-word').onclick=()=>{delete saved[pilotMode === 'typing' ? 'typed' : pilotMode][index];save();draw();};
+    const typing = pilotMode === 'typing';
+    panel.querySelector('#previous-word').disabled=typing ? flow.cursor===0 : index===0;
+    panel.querySelector('#next-word').disabled=typing ? flow.cursor===flow.order.length-1 : index===items.length-1;
+    function move(step) {
+      if(typing) flow.cursor+=step;
+      else index+=step;
+      save();draw();
+    }
+    panel.querySelector('#previous-word').onclick=()=>move(-1);
+    panel.querySelector('#next-word').onclick=()=>move(1);
+    panel.querySelector('#restart-word').onclick=()=>{
+      delete saved[typing ? 'typed' : pilotMode][index];
+      if(typing) flow.mastered[index]=false;
+      save();draw();
+    };
   }
   tabs.addEventListener('click',event=>{const button=event.target.closest('[data-mode]');if(button){pilotMode=button.dataset.mode;draw();}});
   draw();
