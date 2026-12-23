@@ -8,6 +8,49 @@
 .blank{display:grid;place-items:center;width:100%;font-size:clamp(16px,5.3cqw,29px);height:clamp(36px,10cqw,52px);border-bottom:3px solid #9396ae;border-radius:6px 6px 0 0}.pair .blank{width:93%}.blank.now{border-color:#b44c29;background:#ffe7c9}.blank.filled{background:#cbf5dc;color:#0b573d;border-color:#33956a}.blank.joined{display:flex;justify-content:center}.joined em{font-style:normal;color:#ac2916}.tail{order:4;display:flex;gap:8px;width:62%}.rail:has(.tail) .group:last-child{order:5}.rail:has(.tail) .group:nth-child(3){margin-right:12%}.rail:has(.tail) .group:last-child .sign{height:34px}.rail:has(.tail) .q{font-size:30px}
 .bank{align-items:stretch}.bank button{min-width:70px}.bank button:has(.ing){padding:2px 6px}.bank .ing{width:76px}.mystery{position:relative}.curtain{position:absolute;left:0;right:0;background:radial-gradient(#ffe8b5 2px,transparent 2px) 0 0/19px 19px,#ffd88f;color:#a14829;display:grid;place-items:center;font-size:clamp(26px,5vw,55px)}.top{top:0;height:var(--peek);border-bottom:3px dashed white}.bottom{top:calc(var(--peek) + 22%);bottom:0;border-top:3px dashed white}.game .mask img{background:#fffaf0}.game .mask:has(.mystery){background:#fffaf0}.game .mask .pic{height:auto;max-height:52vh}.game .mask .mystery .pic{height:auto}.game .mask{max-width:48vh;margin:auto}.bank button.right:disabled{opacity:1}.complete{margin-top:15px}
 @media(max-width:740px){.game .mask{max-width:27vh}.game .mask .pic{max-height:27vh}.bank button{min-width:58px}.bank .ing{width:55px}.rail{margin:8px auto;padding:7px 4px}.game p{margin:6px 0}.game .options{margin:6px 0}.game .cover{font-size:38px}}
+
+.bank button,.game .blank,.question{font-size:clamp(24px,3vw,32px);font-weight:700}
+.game .blank{min-height:44px;height:auto;line-height:1.3}
+.answers{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:8px;margin:12px auto}
+.question{color:#09583e;background:#cbf5dc;border-radius:12px;padding:8px}
+.drill>div{text-align:center}
+.drill section:nth-child(2){background:#ffedda}
+.drill .who{margin:auto}
+.drill .mask{width:100%}
+.drill .cover{inset:20% 0 0}
+.drill .row button{font-size:20px;padding:8px}
+.game .bank .right{display:none}
+.game .pair{display:flex;gap:4px;width:100%}
+.game .pair .blank{width:auto;flex:1 1 auto}
+.game .pair .blank:first-child{flex-grow:2}
+@media(max-width:1050px){.game{display:block}.game .mask{max-width:28vh}.game h2{margin-top:8px}}
+@media(max-width:520px){.game .rail{gap:4px}.game .group:nth-child(3){width:47%}.game .rail:has(.tail) .group:nth-child(3){margin-right:4%}.game .tail{width:78%}.game .blank{letter-spacing:-.7px}.drill{grid-template-columns:36% minmax(0,1fr)}.drill .row button{padding:6px}.drill .row strong{order:-1;width:100%}}
+.game .rail:not(.nosign) .group{row-gap:14px}
+
+
+
+.colour .line{display:grid;grid-template-columns:1fr auto 1fr}
+.colour .line b{justify-self:start}
+.colour .line span{justify-self:end}
+.colour .line h2{margin:0;text-align:center;font-size:clamp(20px,2.4vw,27px)}
+@media(max-width:680px){.colour .line{grid-template-columns:1fr 1fr}.colour .line h2{grid-row:2;grid-column:1/-1}}
+.colour .rail{background:#f7f6f2;margin-top:0}
+.colour .sign{transform:scale(.82);transform-origin:center;height:clamp(40px,11cqw,65px)}
+.colour .helper,.colour .group:first-child{--ink:#dc6a0a;--wash:#ffe3bf}
+.colour .subject,.colour .group:nth-child(2){--ink:#246bc4;--wash:#dbeaff}
+.colour .action,.colour .group:nth-child(3){--ink:#188454;--wash:#d4f3e1}
+.colour .sign .icon{stroke:var(--ink);fill:var(--wash)}
+.colour .sign .icon[aria-label=Action] path,.colour .sign .icon[aria-label=Helper] circle{fill:var(--ink)}
+.colour .ending{--ink:#d53823;--wash:#fff19b}
+.colour .punct{--ink:#c34232;--wash:#ffe1dc}
+.colour .reply,.colour .detail{--ink:#686f80;--wash:#e7e9ef}
+.colour .blank.now{background:var(--wash);border-color:var(--ink)}
+.colour .blank.filled{background:#fff;color:#202b41;border-color:#96ab9f}
+.colour .question{background:#f7f6f2;color:#202b41}
+
+.colour.plain .blank.now{background:transparent;border-color:#9396ae}
+.colour.plain .joined em{color:inherit;background:none;font-style:normal}
+.colour .rail.nosign .group:last-child .sign{display:none}
 </style>
 <main><header><div><h1>Ask <i>away!</i></h1><small>Present continuous · Questions</small></div><button onclick="resetPage()">↻ Restart</button></header><nav></nav><div id="app"></div></main><div role="status" class="toast"></div>
 <script>
@@ -19,25 +62,64 @@ const ing='<svg class="ing" role="img" aria-label="ing" viewBox="0 0 110 74"><pa
 const scheme='<div class="scheme">'+horse+person+'<span class="tags">'+play+ing+'</span><b class="q">?</b></div>';
 const aux=p=>p==='I'?'Am':['he','she','it'].includes(p)?'Is':'Are',words=i=>actions[i].split(' '),full=(p,i)=>[aux(p),p,forms[i],...words(i).slice(1)].join(' ')+'?',btn=(t,f,c='')=>'<button class="'+c+'" onclick="'+f+'">'+t+'</button>',image=i=>'<img class="pic" src="'+pics[i]+'" alt="Action picture">',arrow=(kind,d)=>btn(d<0?'◀':'▶','change('+kind+','+d+')','mini');
 let page=0,states=[],s,timer;
-function openPage(k){page=k;s=states[k]??={n:0,score:0,used:[],bad:[],p:0,i:2,show:false,help:true,order:k===1?[2,7,9,3,8,6,0,5]:[1,2,8,4,7,10,9,11]};$('.toast').textContent='';$('nav').innerHTML=['Ask','Unjumble','Build'].map((v,i)=>'<button style="--c:'+['#ffdbca','#d6efe6','#ffe8a6'][i]+'" class="'+(k===i?'on':'')+'" onclick="openPage('+i+')">'+(i+1)+' · '+v+'</button>').join('');render()}
-function resetPage(){states[page]=null;openPage(page)}
-function change(k,d){if(k)s.i=(s.i+d+12)%12;else s.p=(s.p+d+7)%7;s.show=false;render()}
-function drill(){let p=people[s.p],i=s.i;app.innerHTML='<section><h2>Ask a question</h2>'+scheme+'<div class="model">'+(s.show?full(p,i):'')+'</div>'+btn(s.show?'Hide question':'Show question','s.show=!s.show;render()','mini')+'</section><div class="drill"><section>'+person+'<div class="who">'+p+'</div><div class="row">'+arrow(0,-1)+'<small>Who?</small>'+arrow(0,1)+'</div></section><section>'+image(i)+'<div class="row">'+arrow(1,-1)+'<strong>'+actions[i]+'</strong>'+arrow(1,1)+'</div></section></div><div class="row options">'+people.map((v,k)=>btn(v,'s.p='+k+';s.show=false;render()',p===v?'on':'')).join('')+'</div>'}
+let tab=0
+function openPage(k){tab=k;page=k;app.classList.toggle('colour',k>0);s=states[k]??={n:0,score:0,used:[],bad:[],p:0,i:2,show:false,help:true,colours:true,order:page===1?[2,7,9,3,8,6,0,5]:[1,2,8,4,7,10,9,11]};$('.toast').textContent='';$('nav').innerHTML=['Ask','Unjumble','Build'].map((v,i)=>'<button style="--c:'+['#ffdbca','#d6efe6','#ffe8a6'][i]+'" class="'+(k===i?'on':'')+'" onclick="openPage('+i+')">'+(i+1)+' · '+v+'</button>').join('');render()}
+function resetPage(){states[tab]=null;openPage(tab)}
+function choose(p){
+ const list=cast.flatMap((v,i)=>v===p?[i]:[])
+ s.i=list[(list.indexOf(s.i)+1)%list.length]
+ s.guess=Math.floor(Math.random()*12);s.show=s.reveal=false;render()
+}
+function change(k,d){s.guess=((s.guess??s.i)+d+12)%12;s.show=false;render()}
+function drill(){
+ let i=s.i,p=cast[i],g=s.guess??(s.guess=Math.floor(Math.random()*12))
+ app.innerHTML='<section><h2>Guess the action</h2>'+scheme+'<div class="model">'+(s.show?full(p,g):'')+'</div>'+btn(s.show?'Hide question':'Show question','s.show=!s.show;render()','mini')+'</section><div class="drill"><section>'+person+'<div class="who">'+p+'</div></section><section><div class="mask">'+image(i)+(s.reveal?'':'<div class="cover">?</div>')+'</div><div class="row">'+(s.reveal?'<strong>'+actions[i]+'</strong>':arrow(1,-1)+'<strong>'+actions[g]+'</strong>'+arrow(1,1))+'</div></section><div class="row">'+['he','she','they'].map(v=>btn(v,'choose(this.textContent)',p===v?'on':'')).join('')+'</div><div>'+btn(s.reveal?'Next →':'Reveal',s.reveal?'choose(cast[s.i])':'s.reveal=true;s.guess=s.i;s.show=false;render()','go')+'</div></div>'
+}
 function mix(a){let b=a.slice();for(let i=b.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b}
-function start(i,p){let [v,...tail]=words(i);s.target=[aux(p),p,...(page===1?[forms[i]]:[v,'ing']),...tail,'?'];let extras=page===1?[]:[aux(p)==='Is'?'Are':'Is',p==='they'?'he':'they',({1:'cook',2:'jump',8:'read',4:'swim',7:'sit',10:'run',9:'sleep',11:'read'})[i]];do{s.tiles=mix([...s.target,...extras])}while(s.tiles.slice(0,s.target.length).join()===s.target.join())}
-function pick(k){if(s.done||s.used.includes(k)||s.bad.includes(k))return;let ok=s.tiles[k]===s.target[s.used.length];if(ok){s.score++;s.used.push(k);s.bad=[];s.done=s.used.length===s.target.length}else{s.score--;s.bad.push(k)}render();let el=$('.toast');el.className='toast'+(ok?' plus':'');el.textContent=ok?'✓ +1':'Try again!  −1';clearTimeout(timer);timer=setTimeout(()=>el.textContent='',ok?400:1000)}
-function next(){if(!s.done)return;s.n++;s.tiles=null;s.used=[];s.bad=[];s.done=false;s.reveal=false;openPage(page)}
-function render(){if(!page)return drill();if(s.n===8){app.innerHTML='<section class="final"><h2>★ 8 questions complete!</h2><p>Score '+s.score+'</p><div class="row">'+btn('Play again','resetPage()')+btn(page===1?'Build →':'Back to Ask','openPage('+(page===1?2:0)+')','go')+'</div></section>';return}
-let i=s.order[s.n],p=cast[i];if(!s.tiles)start(i,p);
+// Picture index -> question verb for negative Build answers.
+const differentVerb={2:10,8:9,7:4,9:8};
+function negativeBuild(){return page===2 && Object.hasOwn(differentVerb,s.order[s.n])}
+function start(i,p){let [v,...tail]=words(i);s.target=[aux(p),p,...(page===1?[forms[i]]:[v,'ing']),...tail,'?'];let extras=page===1?[]:[aux(p)==='Is'?'Are':'Is',p==='they'?'he':'they'];do{s.tiles=mix([...s.target,...extras])}while(s.tiles.slice(0,s.target.length).join()===s.target.join())}
+function pick(k){if(s.done||s.used.includes(k)||s.bad.includes(k))return;let ok=s.tiles[k]===s.target[s.used.length];if(ok){s.score++;s.used.push(k);s.bad=[];s.done=s.used.length===s.target.length}else{s.score--;s.bad.push(k)}
+if(s.done&&!s.answer){
+ s.answer=true;s.done=false;s.used=[];s.bad=[]
+ const p=cast[s.order[s.n]],yes=page===2?!negativeBuild():s.n%2===0
+ s.target=[yes?'Yes,':'No,',p,aux(p).toLowerCase()+(yes?'.':'n’t.')]
+ const base=aux(p).toLowerCase()
+ const other=p==='they'?'he':'they'
+ const distractor=aux(other).toLowerCase()+(Math.random()<0.5?'.':'n’t.')
+ const choices=page===2?['Yes,','No,',p,other,base+'.',base+'n’t.',distractor]:s.target
+ do{s.tiles=mix(choices)}while(s.tiles.slice(0,3).join()===s.target.join())
+}
+render();let el=$('.toast');el.className='toast'+(ok?' plus':'');el.textContent=ok?'✓ +1':'Try again!  −1';clearTimeout(timer);timer=setTimeout(()=>el.textContent='',ok?400:1000)}
+function next(skip=false){if(s.n>=8||(!s.done&&!skip))return;if(skip&&!s.done)s.skipped=(s.skipped||0)+1;s.answer=false;s.n++;s.tiles=null;s.used=[];s.bad=[];s.done=false;s.reveal=false;openPage(tab)}
+function toggleSymbols(){
+ s.help=!s.help
+ if(s.help)s.colours=true
+ render()
+}
+function toggleColours(){
+ s.colours=!s.colours
+ if(!s.colours)s.help=false
+ render()
+}
+function render(){
+app.classList.toggle('plain',tab>0&&!s.colours)
+if(!page)return drill();if(s.n===8){app.innerHTML='<section class="final"><h2>'+(s.skipped?(8-s.skipped)+' / 8 complete · '+s.skipped+' skipped':'★ 8 questions complete!')+'</h2><p>Score '+s.score+'</p><div class="row">'+btn('Play again','resetPage()')+btn(page===1?'Build →':'Back to Ask','openPage('+(page===1?tab+1:0)+')','go')+'</div></section>';return}
+let picture=s.order[s.n],i=negativeBuild()?differentVerb[picture]:picture,p=cast[picture];if(!s.tiles)start(i,p);
 let n=s.used.length;
-function part(k){return '<span class="blank '+(n>k?'filled':n===k?'now':'')+'">'+(n>k?s.target[k]:'&nbsp;')+'</span>'}
+function part(k){
+const role=s.answer?['reply','subject','helper'][k]:k===s.target.length-1?'punct':k===0?'helper':k===1?'subject':k===2?'action':page===2&&k===3?'ending':'detail'
+return '<span class="blank '+role+' '+(n>k?'filled':n===k?'now':'')+'">'+(n>k?s.target[k]:'&nbsp;')+'</span>'}
 function group(symbol,x){return '<div class="group"><div class="sign">'+symbol+'</div>'+x+'</div>'}
 let verb=page===1?part(2):n>=4?'<span class="blank filled joined">'+forms[i].slice(0,-3)+'<em>ing</em></span>':'<div class="pair">'+part(2)+part(3)+'</div>';
 let tail=page===1?s.target.slice(3,-1).map((_,k)=>part(k+3)).join(''):'';
 let pieces='<div class="rail '+(s.help?'':'nosign')+'">'+group(horse,part(0))+group(person,part(1))+group('<div class="duo">'+play+ing+'</div>',verb)+(tail?'<div class="tail">'+tail+'</div>':'')+group('<b class="q">?</b>',part(s.target.length-1))+'</div>';
-let peek=({1:36,2:33,8:51,4:57,7:41,10:47,9:42,11:30})[i];
-let photo=page===2&&!s.done?'<div class="mystery" style="--peek:'+peek+'%">'+image(i)+'<div class="curtain top">?</div><div class="curtain bottom">?</div></div>':image(i);
-let tiles=s.tiles.map((w,k)=>{let c=s.used.includes(k)?'right':s.bad.includes(k)?'wrong':'';return '<button class="'+c+'" '+(c||s.done?'disabled':'')+' onclick="pick('+k+')">'+(w==='ing'?ing:w)+'</button>'}).join('');
-app.innerHTML='<section><div class="line"><b>Question '+(s.n+1)+' / 8</b><span>Score '+s.score+'</span></div><div class="track"><div style="width:'+(s.n+Number(s.done))/8*100+'%"></div></div><div class="game"><div><div class="mask">'+photo+(page===1&&!s.reveal&&!s.done?'<div class="cover">?</div>':'')+'</div>'+(page===1&&!s.done?'<div class="row options">'+btn(s.reveal?'Cover':'Reveal','s.reveal=!s.reveal;render()','mini')+'</div>':'')+'</div><div><h2>'+(page===1?'Put the question in order':'Build a question')+'</h2><p>'+(page===1?'Tap the words in order. Ask before you reveal.':'Choose the tiles in order. Finish the question to reveal the picture.')+'</p>'+pieces+(s.done?'<p class="complete">'+full(p,i)+'</p><p>Ask aloud. Can you answer?</p>'+btn(s.n===7?'Finish':'Next →','next()','go'):'<div class="bank">'+tiles+'</div>')+'</div></div><div class="row options">'+btn(s.help?'Hide symbols':'Show symbols','s.help=!s.help;render()','mini')+'<small>Correct +1 · Try again −1</small></div></section>'}
+let peek=({1:36,2:33,8:51,4:57,7:41,10:47,9:42,11:30})[picture];
+let shown=page===1?[2,4,9,10,8,2,0,9][s.n]:picture;let photo=page===2&&!s.answer?'<div class="mystery" style="--peek:'+peek+'%">'+image(picture)+'<div class="curtain top">?</div><div class="curtain bottom">?</div></div>':image(shown);
+let tiles=s.tiles.map((w,k)=>{let c=s.used.includes(k)?'right':s.bad.includes(k)?'wrong':'';return '<button class="'+c+'" '+(c||s.done?'disabled':'')+' onclick="pick('+k+')">'+(w==='ing'&&s.help?ing:w)+'</button>'}).join('');
+app.innerHTML='<section><div class="line"><b>Question '+(s.n+1)+' / 8</b><span>Score '+s.score+'</span></div><div class="track"><div style="width:'+(s.n+Number(s.done))/8*100+'%"></div></div><div class="game"><div><div class="mask">'+photo+(page===1&&!s.answer?'<div class="cover">?</div>':'')+'</div>'+'</div><div><h2>'+(s.answer?'Put the short answer in order':page===1?'Put the question in order':'Build a question')+'</h2>'+(s.answer?'<div class="question">'+full(p,i)+'</div><div class="answers">'+[0,1,2].map(part).join('')+'</div>':pieces)+(s.done?btn(s.n===7?'Finish':'Next →','next()','go'):'<div class="bank">'+tiles+'</div>')+'</div></div><div class="row options">'+(s.answer?'':btn(s.help?'Hide symbols':'Show symbols','toggleSymbols()','mini'))+(tab>0?btn(s.colours?'Hide colours':'Show colours','toggleColours()','mini'):'')+'<small>Correct +1 · Try again −1</small>'+(s.done?'':btn('Skip →','next(true)','mini'))+'</div></section>'
+if(tab>0)app.querySelector('.line b').after(app.querySelector('.game h2'))
+}
 openPage(0)
 </script></html>
